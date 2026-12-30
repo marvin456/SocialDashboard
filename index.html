@@ -1,33 +1,138 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Social Media Plattformen – Visualisierung</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social Media Dashboard 2</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #0f1115; color: #e8eaed; margin: 0; padding: 24px; }
+  h1 { margin: 0 0 4px; }
+  h2 { margin: 28px 0 12px; }
+  .sub { color: #8b93a1; margin-bottom: 24px; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .card { background: #181b22; border-radius: 12px; padding: 16px; }
+  .card h3 { margin: 0 0 8px; font-size: 14px; color: #8b93a1; font-weight: 500; }
+  .big { font-size: 30px; font-weight: 700; }
+  .small { color: #8b93a1; font-size: 13px; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; background: #181b22; border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid #262a33; font-size: 14px; }
+  th { color: #8b93a1; font-weight: 500; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+  .green { background: #34c759; }
+  .yellow { background: #ffcc00; }
+  .red { background: #ff453a; }
+  .tag { padding: 2px 8px; border-radius: 6px; font-size: 12px; }
+  .TikTok { background: #12373d; color: #5ff0e0; }
+  .Instagram { background: #3d1a33; color: #ff7ac6; }
+  .YouTube { background: #3d1a1a; color: #ff7a7a; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 6px 0; border-bottom: 1px solid #262a33; font-size: 14px; display: flex; justify-content: space-between; gap: 12px; }
+  canvas { width: 100%; height: 160px; }
+</style>
 </head>
 <body>
-  <header>
-    <h1>Social Media Plattformen</h1>
-    <p>Nutzer, Engagement und Wachstum im Vergleich (Beispieldaten)</p>
-  </header>
-  <main>
-    <section id="cards" class="cards"></section>
-    <section class="panel">
-      <h2>Nutzer (Mrd.)</h2>
-      <div id="users" class="bars"></div>
-    </section>
-    <section class="panel">
-      <h2>Engagement-Rate (%)</h2>
-      <div id="engagement" class="bars"></div>
-    </section>
-    <section class="panel wide">
-      <h2>Nutzerwachstum 2020–2025 (Mrd.)</h2>
-      <div id="line"></div>
-      <div id="legend" class="legend"></div>
-    </section>
-  </main>
-  <script src="data.js"></script>
-  <script src="app.js"></script>
+<h1>Social Media Dashboard 2</h1>
+<div class="sub" id="updated">Lade Daten...</div>
+
+<div class="grid" id="platforms"></div>
+
+<h2>Verlauf der Views</h2>
+<div class="grid" id="charts"></div>
+
+<h2>Beste und schlechteste Videos</h2>
+<div class="two">
+  <div class="card"><h3>Beste</h3><ul id="best"></ul></div>
+  <div class="card"><h3>Schlechteste</h3><ul id="worst"></ul></div>
+</div>
+
+<h2>Alle Videos</h2>
+<table>
+  <thead><tr><th></th><th>Titel</th><th>Plattform</th><th>Views</th><th>Likes</th><th>Kommentare</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<script>
+const sample = {
+  updated: new Date().toISOString(),
+  demo: true,
+  history: {
+    TikTok: [900, 1500, 2600, 4100, 6200, 9800, 12400],
+    Instagram: [700, 1100, 1900, 3000, 4800, 6500, 8300],
+    YouTube: [1200, 2100, 4000, 7600, 10100, 13000, 15100]
+  },
+  videos: [
+    { title: 'Beispiel 1', platform: 'TikTok', views: 12400, likes: 980, comments: 41 },
+    { title: 'Beispiel 2', platform: 'TikTok', views: 900, likes: 30, comments: 2 },
+    { title: 'Beispiel 3', platform: 'Instagram', views: 8300, likes: 610, comments: 27 },
+    { title: 'Beispiel 4', platform: 'Instagram', views: 3100, likes: 140, comments: 9 },
+    { title: 'Beispiel 5', platform: 'YouTube', views: 15100, likes: 1120, comments: 63 },
+    { title: 'Beispiel 6', platform: 'YouTube', views: 1200, likes: 45, comments: 3 }
+  ]
+};
+
+const fmt = n => n.toLocaleString('de-DE');
+const names = ['TikTok', 'Instagram', 'YouTube'];
+
+function rating(v, avg) {
+  if (v.views >= avg * 1.5) return 'green';
+  if (v.views <= avg * 0.5) return 'red';
+  return 'yellow';
+}
+
+function drawLine(canvas, values, color) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  if (!values || values.length < 2) return;
+  const max = Math.max(...values), pad = 10;
+  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+  values.forEach((val, i) => {
+    const x = pad + i * (w - 2 * pad) / (values.length - 1);
+    const y = h - pad - (val / max) * (h - 2 * pad);
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  });
+  ctx.stroke();
+}
+
+function render(data) {
+  const vids = data.videos;
+  const avg = vids.length ? vids.reduce((a, v) => a + v.views, 0) / vids.length : 0;
+  vids.forEach(v => v.rate = rating(v, avg));
+
+  document.getElementById('updated').textContent =
+    (data.demo ? 'Beispieldaten, ' : '') + 'Stand: ' + new Date(data.updated).toLocaleString('de-DE') +
+    ', Durchschnitt: ' + fmt(Math.round(avg)) + ' Views pro Video';
+
+  document.getElementById('platforms').innerHTML = names.map(p => {
+    const pv = vids.filter(v => v.platform === p);
+    const s = k => pv.reduce((a, v) => a + v[k], 0);
+    const good = pv.filter(v => v.rate === 'green').length;
+    const bad = pv.filter(v => v.rate === 'red').length;
+    return `<div class="card"><h3>${p}</h3><div class="big">${fmt(s('views'))}</div>` +
+      `<div class="small">${fmt(s('likes'))} Likes, ${fmt(s('comments'))} Kommentare</div>` +
+      `<div class="small"><span class="dot green"></span> ${good} gut &nbsp; <span class="dot red"></span> ${bad} schlecht</div></div>`;
+  }).join('');
+
+  const colors = { TikTok: '#5ff0e0', Instagram: '#ff7ac6', YouTube: '#ff7a7a' };
+  document.getElementById('charts').innerHTML = names.map(p =>
+    `<div class="card"><h3>${p}</h3><canvas id="c-${p}"></canvas></div>`).join('');
+  names.forEach(p => drawLine(document.getElementById('c-' + p), (data.history || {})[p], colors[p]));
+
+  const sorted = [...vids].sort((a, b) => b.views - a.views);
+  const li = v => `<li><span>${v.title}</span><span>${fmt(v.views)}</span></li>`;
+  document.getElementById('best').innerHTML = sorted.slice(0, 5).map(li).join('');
+  document.getElementById('worst').innerHTML = sorted.slice(-5).reverse().map(li).join('');
+
+  document.getElementById('rows').innerHTML = sorted.map(v =>
+    `<tr><td><span class="dot ${v.rate}"></span></td><td>${v.title}</td>` +
+    `<td><span class="tag ${v.platform}">${v.platform}</span></td>` +
+    `<td>${fmt(v.views)}</td><td>${fmt(v.likes)}</td><td>${fmt(v.comments)}</td></tr>`).join('');
+}
+
+fetch('stats.json').then(r => r.ok ? r.json() : sample).catch(() => sample).then(render);
+</script>
 </body>
 </html>
